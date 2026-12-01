@@ -1,1 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Greenroom - Spotify Now Playing Widget for Windows 11</title>
+  <meta name="description" content="Greenroom brings Spotify playback controls, album art, progress, and your Up Next queue directly to the Windows 11 Widgets Board. Built with WinUI 3." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231DB954' d='M10.8 2.6a1.8 1.8 0 0 1 2.4 0l7.2 6.5A1.8 1.8 0 0 1 21 10.4V19a2 2 0 0 1-2 2h-3.8a1.2 1.2 0 0 1-1.2-1.2v-4.3a1.5 1.5 0 0 0-1.5-1.5h-1a1.5 1.5 0 0 0-1.5 1.5v4.3A1.2 1.2 0 0 1 8.8 21H5a2 2 0 0 1-2-2v-8.6a1.8 1.8 0 0 1 .6-1.3l7.2-6.5z'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      /* Spotify.com Dark Palette */
+      --bg-base: #121212;
+      --bg-black: #000000;
+      --bg-elevated: #181818;
+      --bg-card: #1f1f1f;
+      --bg-hover: #282828;
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --text-primary: #ffffff;
+      --text-secondary: #b3b3b3;
+      --text-muted: #7a7a7a;
+      --spotify-green: #1ed760;
+      --spotify-green-hover: #1fdf64;
+      --spotify-green-dark: #1db954;
+      --accent: #1ed760;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-display: 'Segoe UI Variable Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-text: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'Cascadia Code', 'Consolas', monospace;
+    }
 
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    /* Top Navigation */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .nav-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .brand img { width: 24px; height: 24px; }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .nav-links a:hover { color: var(--spotify-green); }
+
+    /* Microsoft Store Badge Button */
+    .ms-store-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      background: #000000;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 8px 16px;
+      opacity: 0.72;
+      cursor: not-allowed;
+      transition: border-color 0.16s ease, opacity 0.16s ease;
+    }
+    .ms-store-btn:hover {
+      opacity: 0.9;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .ms-store-btn::after {
+      content: "Coming soon";
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      transform: translateX(-50%) translateY(4px);
+      background: #242424;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      z-index: 60;
+    }
+    .ms-store-btn:hover::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .nav .ms-store-btn::after {
+      bottom: auto;
+      top: calc(100% + 8px);
+    }
+    .ms-store-btn.lg { padding: 11px 22px; border-radius: 10px; }
+    .ms-store-btn .ms-meta { display: flex; flex-direction: column; line-height: 1.1; text-align: left; }
+    .ms-store-btn .ms-small { font-size: 10px; color: var(--text-secondary); letter-spacing: 0.02em; }
+    .ms-store-btn .ms-big { font-size: 15px; font-weight: 700; font-family: var(--font-display); }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--spotify-green);
+      color: #000000;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 13px 26px;
+      border-radius: 999px;
+      transition: transform 0.16s ease, background 0.16s ease;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--spotify-green-hover); transform: scale(1.02); }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 15px;
+      padding: 12px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .btn-secondary:hover { border-color: var(--spotify-green); color: var(--spotify-green); background: rgba(30, 215, 96, 0.10); }
+
+    /* Container & Sections */
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+    section { padding: 84px 0; }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 84px;
+      background:
+        radial-gradient(ellipse 65% 55% at 75% 20%, rgba(30, 215, 96, 0.16), transparent 70%),
+        radial-gradient(ellipse 50% 45% at 15% 80%, rgba(29, 185, 84, 0.10), transparent 70%),
+        linear-gradient(180deg, #000000 0%, var(--bg-base) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 48px;
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--spotify-green);
+      background: rgba(30, 215, 96, 0.12);
+      border: 1px solid rgba(30, 215, 96, 0.28);
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(36px, 4.8vw, 54px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin-bottom: 18px;
+    }
+    .hero-sub {
+      font-size: 17px;
+      color: var(--text-secondary);
+      max-width: 540px;
+      margin-bottom: 28px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .hero-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* Interactive Widget Playground */
+    .playground-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .pg-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 18px;
+    }
+    .pg-tabs { display: flex; gap: 6px; background: var(--bg-base); padding: 4px; border-radius: 8px; }
+    .pg-tab {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pg-tab.active { background: var(--bg-hover); color: var(--text-primary); }
+    .pg-swatches { display: flex; align-items: center; gap: 7px; }
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .swatch:hover { transform: scale(1.15); }
+    .swatch.active { border-color: #ffffff; }
+
+    .pg-stage {
+      min-height: 410px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, rgba(255,255,255,0.03), transparent 70%), #0e1116;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .win-widget {
+      width: 300px;
+      background: rgba(34, 38, 45, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      transition: height 0.2s ease;
+    }
+    .win-widget.size-small { height: 146px; }
+    .win-widget.size-medium { height: 304px; }
+    .win-widget.size-large { height: 420px; }
+    .w-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 6px; }
+    .w-head-l { display: flex; align-items: center; gap: 8px; }
+    .w-head-l img { width: 16px; height: 16px; }
+    .w-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+    .w-art { overflow: hidden; flex-shrink: 0; background: linear-gradient(135deg, #132a2e, #1db954); }
+    .w-btn {
+      width: 36px; height: 34px; border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: #ffffff; cursor: pointer; border: none;
+    }
+    .w-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .w-progress { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-secondary); }
+    .w-bar { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+    .w-bar-fill { height: 100%; width: 42%; background: var(--accent); border-radius: 2px; transition: background 0.2s ease; }
+
+    /* Section Headings */
+    .section-head { text-align: center; max-width: 680px; margin: 0 auto 48px; }
+    .section-head h2 {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 3.6vw, 40px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 12px;
+    }
+    .section-head p { color: var(--text-secondary); font-size: 16px; }
+
+    /* Features Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .feature-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    }
+    .feature-card:hover {
+      background: linear-gradient(145deg, rgba(30, 215, 96, 0.14), var(--bg-card) 65%);
+      border-color: rgba(30, 215, 96, 0.6);
+      box-shadow: 0 12px 28px rgba(30, 215, 96, 0.14);
+      transform: translateY(-2px);
+    }
+    .f-icon {
+      width: 42px; height: 42px; border-radius: 10px;
+      background: rgba(30, 215, 96, 0.14);
+      color: var(--spotify-green);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 16px;
+    }
+    .feature-card h3 { font-family: var(--font-display); font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .feature-card p { font-size: 14px; color: var(--text-secondary); }
+
+    /* Screenshots Gallery */
+    .gallery-section { background: var(--bg-black); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+    .gallery-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 28px; }
+    .filter-btn {
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn:hover { border-color: rgba(30, 215, 96, 0.55); color: var(--spotify-green); background: rgba(30, 215, 96, 0.10); }
+    .filter-btn.active { background: var(--spotify-green); color: #000000; border-color: var(--spotify-green); }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .shot-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+    .shot-card:hover { transform: translateY(-3px); border-color: rgba(30, 215, 96, 0.6); box-shadow: 0 12px 28px rgba(30, 215, 96, 0.14); background: linear-gradient(180deg, var(--bg-elevated), rgba(30, 215, 96, 0.10)); }
+    .shot-card img { width: 100%; height: auto; display: block; background: #0c0e12; }
+    .shot-cap { padding: 14px 16px; }
+    .shot-cap h4 { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+    .shot-cap p { font-size: 12px; color: var(--text-secondary); }
+
+    /* Privacy & Security */
+    .privacy-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.1fr;
+      gap: 28px;
+      align-items: start;
+    }
+    .privacy-list { display: flex; flex-direction: column; gap: 12px; }
+    .priv-item {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .priv-item:hover { background: rgba(30, 215, 96, 0.10); border-color: rgba(30, 215, 96, 0.45); }
+    .priv-item.active { border-color: var(--spotify-green); background: rgba(30, 215, 96, 0.08); }
+    .priv-item h4 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .priv-item p { font-size: 13px; color: var(--text-secondary); }
+    .code-panel {
+      background: #0d0f13;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .code-head {
+      padding: 12px 16px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .code-body {
+      padding: 18px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: #d8dee9;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Bottom CTA */
+    .cta-box {
+      background: linear-gradient(135deg, rgba(30, 215, 96, 0.16), rgba(18, 18, 18, 0.95) 55%);
+      border: 1px solid rgba(30, 215, 96, 0.3);
+      border-radius: var(--radius-lg);
+      padding: 48px 36px;
+      text-align: center;
+    }
+    .cta-box h2 { font-family: var(--font-display); font-size: clamp(26px, 3.4vw, 36px); font-weight: 800; margin-bottom: 12px; }
+    .cta-box p { color: var(--text-secondary); max-width: 560px; margin: 0 auto 26px; }
+    .cta-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+
+    /* Footer */
+    footer {
+      background: var(--bg-black);
+      border-top: 1px solid var(--border-subtle);
+      padding: 42px 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .footer-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 22px; font-weight: 600; }
+    .footer-links a:hover { color: var(--spotify-green); }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0, 0, 0, 0.88);
+      display: none; align-items: center; justify-content: center; padding: 24px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 92vw; max-height: 86vh; border-radius: 12px; border: 1px solid var(--border-subtle); }
+
+    @media (max-width: 960px) {
+      .hero-grid, .privacy-grid { grid-template-columns: 1fr; }
+      .features-grid, .gallery-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .nav-links { display: none; }
+      .features-grid, .gallery-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navigation -->
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#top">
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1DB954" d="M10.8 2.6a1.8 1.8 0 0 1 2.4 0l7.2 6.5A1.8 1.8 0 0 1 21 10.4V19a2 2 0 0 1-2 2h-3.8a1.2 1.2 0 0 1-1.2-1.2v-4.3a1.5 1.5 0 0 0-1.5-1.5h-1a1.5 1.5 0 0 0-1.5 1.5v4.3A1.2 1.2 0 0 1 8.8 21H5a2 2 0 0 1-2-2v-8.6a1.8 1.8 0 0 1 .6-1.3l7.2-6.5z"/></svg>
+        <span>Greenroom</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#privacy">Privacy &amp; Security</a>
+      </nav>
+      <a class="ms-store-btn" href="https://apps.microsoft.com/store/detail/greenroom-placeholder" aria-disabled="true" onclick="return false;" title="Coming soon">
+        <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true">
+          <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
+          <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+          <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
+          <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+        </svg>
+        <span class="ms-meta">
+          <span class="ms-small">Get it from</span>
+          <span class="ms-big">Microsoft Store</span>
+        </span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            Windows 11 Widget + WinUI 3
+          </div>
+          <h1>Your Spotify playback, right on the Windows 11 Widgets Board.</h1>
+          <p class="hero-sub">
+            Greenroom is a native WinUI 3 companion app and Windows 11 Widget Provider that puts Now Playing, playback controls, progress, and your Up Next queue one click away - customized to match your desktop.
+          </p>
+          <div class="hero-actions">
+            <a class="ms-store-btn lg" href="https://apps.microsoft.com/store/detail/greenroom-placeholder" aria-disabled="true" onclick="return false;" title="Coming soon">
+              <svg width="22" height="22" viewBox="0 0 21 21" aria-hidden="true">
+                <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
+                <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+                <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
+                <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+              </svg>
+              <span class="ms-meta">
+                <span class="ms-small">Get it from</span>
+                <span class="ms-big">Microsoft Store</span>
+              </span>
+            </a>
+            <a class="btn-secondary" href="https://github.com/niksleonenko/greenroom" target="_blank" rel="noopener">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              View on GitHub
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1ed760" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              OAuth 2.0 PKCE · No tracking
+            </span>
+            <span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1ed760" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+              Small, Medium &amp; Large widgets
+            </span>
+            <span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1ed760" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg>
+              Windows 11 22H2+ (x64 &amp; ARM64)
+            </span>
+          </div>
+        </div>
+
+        <!-- Actual App Screenshot -->
+        <div class="playground-card" style="padding:0;overflow:hidden;border-radius:12px;">
+          <img src="MarketingScreenshots/01_Overview.png"
+               alt="Greenroom Windows 11 App Screenshot"
+               style="width:100%;height:auto;display:block;cursor:pointer;"
+               onclick="document.getElementById('lightboxImg').src=this.src;document.getElementById('lightbox').classList.add('open');" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span style="display:inline-flex;align-items:center;justify-content:center;gap:14px;">
+              Built for Windows 11
+              <svg style="width:0.9em;height:0.9em;flex-shrink:0;" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="2" width="9.5" height="9.5" rx="1" fill="#0078D4"/>
+                <rect x="12.5" y="2" width="9.5" height="9.5" rx="1" fill="#0078D4"/>
+                <rect x="2" y="12.5" width="9.5" height="9.5" rx="1" fill="#0078D4"/>
+                <rect x="12.5" y="12.5" width="9.5" height="9.5" rx="1" fill="#0078D4"/>
+              </svg>
+            </span>
+            <br />
+            <span style="display:inline-flex;align-items:center;justify-content:center;gap:14px;">
+              Tuned for Spotify
+              <img src="data:image/png;base64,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" style="width:0.95em;height:0.95em;flex-shrink:0;" alt="Spotify" />
+            </span>
+          </h2>
+          <p>Every detail - from Mica materials and Segoe Fluent iconography to live previews - feels native to Windows 11 while giving you full control over your widget.</p>
+        </div>
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="f-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            </div>
+            <h3>Full Playback Controls</h3>
+            <p>Play/pause, skip forward or back, toggle shuffle and repeat modes, and save tracks straight to your Liked Songs without leaving the Widgets Board.</p>
+          </article>
+          <article class="feature-card">
+            <div class="f-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/></svg>
+            </div>
+            <h3>Three Adaptive Sizes</h3>
+            <p>Pin Greenroom as a compact Small bar, a balanced Medium player, or a rich Large card featuring your next 1–3 Up Next tracks.</p>
+          </article>
+          <article class="feature-card">
+            <div class="f-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+            </div>
+            <h3>13 Accent Colors</h3>
+            <p>Stick with Spotify Green, switch to Dynamic mode to follow your Windows 11 system accent color automatically, or choose from 11 WinUI 3 presets.</p>
+          </article>
+          <article class="feature-card">
+            <div class="f-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            </div>
+            <h3>Custom Artwork &amp; Layout</h3>
+            <p>Choose Square, Rounded Rectangle, or Circle album art, move artwork Left, Center, or Right, and toggle album names, progress bars, or extra buttons.</p>
+          </article>
+          <article class="feature-card">
+            <div class="f-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <h3>Live In-App Previews</h3>
+            <p>Preview Small, Medium, and Large widgets in real time inside Greenroom as you tweak every toggle, color, and layout setting.</p>
+          </article>
+          <article class="feature-card">
+            <div class="f-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>Built-In Transparency</h3>
+            <p>Inspect the exact OAuth PKCE code, local JSON files, Spotify API endpoints, and requested scopes directly inside the app's Privacy &amp; Security section.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section id="screenshots" class="gallery-section">
+      <div class="container">
+        <div class="section-head">
+          <h2 style="display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;"><span>See</span><svg style="width:0.98em;height:0.98em;flex-shrink:0;" viewBox="3 2 18 19" aria-hidden="true"><path fill="#1DB954" d="M10.8 2.6a1.8 1.8 0 0 1 2.4 0l7.2 6.5A1.8 1.8 0 0 1 21 10.4V19a2 2 0 0 1-2 2h-3.8a1.2 1.2 0 0 1-1.2-1.2v-4.3a1.5 1.5 0 0 0-1.5-1.5h-1a1.5 1.5 0 0 0-1.5 1.5v4.3A1.2 1.2 0 0 1 8.8 21H5a2 2 0 0 1-2-2v-8.6a1.8 1.8 0 0 1 .6-1.3l7.2-6.5z"/></svg><span>Greenroom in Action</span></h2>
+        </div>
+        <div class="gallery-filters">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="overview">Overview &amp; Themes</button>
+          <button class="filter-btn" data-filter="menus">Customization Menus</button>
+        </div>
+        <div class="gallery-grid" id="galleryGrid">
+          <div class="shot-card" data-cat="overview">
+            <img src="MarketingScreenshots/01_Overview.png" alt="Greenroom Dark Mode Overview" />
+            <div class="shot-cap"><h4>Dark Mode Overview</h4><p>Spotify account, customization controls, and Large widget preview.</p></div>
+          </div>
+          <div class="shot-card" data-cat="overview">
+            <img src="MarketingScreenshots/09_Light_Overview.png" alt="Greenroom Light Mode Overview" />
+            <div class="shot-cap"><h4>Light Mode Overview</h4><p>Native Windows 11 Mica Light theme with live widget preview.</p></div>
+          </div>
+          <div class="shot-card" data-cat="menus">
+            <img src="MarketingScreenshots/02_Submenu_AccentColor.png" alt="Accent Color Selector" />
+            <div class="shot-cap"><h4>Accent Color Picker</h4><p>Default, Dynamic system accent, and 11 WinUI 3 color presets.</p></div>
+          </div>
+          <div class="shot-card" data-cat="menus">
+            <img src="MarketingScreenshots/03_Submenu_SmallArtPosition.png" alt="Small Widget Album Art Position" />
+            <div class="shot-cap"><h4>Small Widget Art Position</h4><p>Place album artwork on the Left or Right on Small widgets.</p></div>
+          </div>
+          <div class="shot-card" data-cat="menus">
+            <img src="MarketingScreenshots/04_Submenu_LargeArtPosition.png" alt="Medium and Large Widget Album Art Position" />
+            <div class="shot-cap"><h4>Medium &amp; Large Art Position</h4><p>Choose Center, Left, or Right artwork placement.</p></div>
+          </div>
+          <div class="shot-card" data-cat="menus">
+            <img src="MarketingScreenshots/05_Submenu_ArtStyle.png" alt="Album Art Style Menu" />
+            <div class="shot-cap"><h4>Album Art Styles</h4><p>Switch between Default, Rounded Rectangle, and Circle artwork.</p></div>
+          </div>
+          <div class="shot-card" data-cat="menus">
+            <img src="MarketingScreenshots/06_Submenu_UpNextCount.png" alt="Up Next Track Count Menu" />
+            <div class="shot-cap"><h4>Up Next Queue Count</h4><p>Hide the queue or display 1, 2, or 3 upcoming tracks.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy Policy & Security -->
+    <section id="privacy">
+      <div class="container">
+        <div class="section-head">
+          <h2>Privacy Policy &amp; Security</h2>
+          <p>Greenroom runs 100% locally on your PC. Click any item below to inspect the exact implementation, endpoints, and local data handling.</p>
+        </div>
+        <div class="privacy-grid">
+          <div class="privacy-list">
+            <button class="priv-item active" data-key="pkce">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1ed760" stroke-width="1.8"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+              <div>
+                <h4>OAuth 2.0 with PKCE</h4>
+                <p>You sign in directly on Spotify's official login page. Greenroom never sees or stores your Spotify password.</p>
+              </div>
+            </button>
+            <button class="priv-item" data-key="storage">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1ed760" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <div>
+                <h4>Local-Only Storage &amp; Full Wipe</h4>
+                <p>Tokens and settings stay in your Windows app data folder. Clicking Disconnect erases every file in the data folder, and uninstalling removes the isolated MSIX container.</p>
+              </div>
+            </button>
+            <button class="priv-item" data-key="api">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1ed760" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <div>
+                <h4>Direct Spotify API Requests</h4>
+                <p>All network calls go straight to api.spotify.com over HTTPS. Zero third-party servers, zero telemetry, and zero ads.</p>
+              </div>
+            </button>
+            <button class="priv-item" data-key="scopes">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1ed760" stroke-width="1.8"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <div>
+                <h4>Minimal Scopes</h4>
+                <p>Permissions are strictly limited to playback state, queue, recently played, playback controls, and saving tracks.</p>
+              </div>
+            </button>
+          </div>
+          <div class="code-panel">
+            <div class="code-head">
+              <span id="codeTitle">SpotifyAuthService.cs - OAuth 2.0 PKCE</span>
+              <span style="color:var(--spotify-green);font-size:12px;">Verified Source</span>
+            </div>
+            <pre class="code-body" id="codeBody"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Download CTA -->
+    <section style="padding-top:20px;">
+      <div class="container">
+        <div class="cta-box">
+          <h2>Ready to pin Spotify to your Windows 11 Widgets Board?</h2>
+          <p>Download Greenroom from the Microsoft Store<br />or build it directly from source on GitHub.</p>
+          <div class="cta-actions">
+            <a class="ms-store-btn lg" href="https://apps.microsoft.com/store/detail/greenroom-placeholder" aria-disabled="true" onclick="return false;" title="Coming soon">
+              <svg width="22" height="22" viewBox="0 0 21 21" aria-hidden="true">
+                <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
+                <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+                <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
+                <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+              </svg>
+              <span class="ms-meta">
+                <span class="ms-small">Get it from</span>
+                <span class="ms-big">Microsoft Store</span>
+              </span>
+            </a>
+            <a class="btn-primary" href="https://github.com/niksleonenko/greenroom" target="_blank" rel="noopener">
+              Explore Source on GitHub
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container footer-grid">
+      <div>
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px;">
+          <div class="brand"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1DB954" d="M10.8 2.6a1.8 1.8 0 0 1 2.4 0l7.2 6.5A1.8 1.8 0 0 1 21 10.4V19a2 2 0 0 1-2 2h-3.8a1.2 1.2 0 0 1-1.2-1.2v-4.3a1.5 1.5 0 0 0-1.5-1.5h-1a1.5 1.5 0 0 0-1.5 1.5v4.3A1.2 1.2 0 0 1 8.8 21H5a2 2 0 0 1-2-2v-8.6a1.8 1.8 0 0 1 .6-1.3l7.2-6.5z"/></svg><span>Greenroom</span></div>
+          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAAAsCAYAAADivbOOAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAutSURBVHhe7ZwJ1G7VGMczD5mSxUIpJZkiV4NLhqhoogyFkm6oViqryDwU3SshQ4Ru4uZKWIaVZVbJTeYxRAOSsRIlUem3rf97/+db+zzvPuc973ff97vX/c5vrW/dOufZ++xzzrP3fqbzrrNOT8/aAPAw4IXAe4EvpZR+APwSuBD4IfBl4P3AwSmlLVNKt4h99PSMRUppE+D1wE/SmAC/AJYAD4799vS0YsX7IHB9VKxxAW4CPgY8NF6np2cI4Cjg2qhIqwpwA/DmlNKt4zV7eqR49wG+GhVn0gDfBjaL1++ZxwCPAH4XlWVaAFcCj4/j6JmHAI8Ero5KMm2AfwNPiuPpmUcAGwF/icoxVwD/BB4ex9UzD0gp3Vbxu6gUcw1waUrprnF8PWs5wDujMqwuFKaJ4+vpBnAH4CXA8cAz4/kIsBPwWuBY4EUppQdFmakDbB2VYHUD7BzHOQ4KeANHAMtTSt8AvgOcA5wGvAxYENv8v+Nd7KzwHBdHOeHY7rdyWcv/F9g3yk8VYEUcSBMe4HXA34GrUkr/AP4F3BxlVwWl9VJKt4pjHQWwIXC6xhn7jADnAbuvLWlC4DGFe7wmpXSnIHdn4OIoWwH8PJefKsD2cQDCXqlWDOV6DwV2A7YCNgXuDayfUrqb/nXMcDNg25TSHl55lDnRC74y9t0VYO843jaUcwb+HPsZhV5c7GtNBnh0aZVKKT2qcG9aJO6YywGviXIVAP53l7zN1AA+VxjE74GHRNnZkFJaD3ic7Axvhf+J12tCW0Tsrwk5Lhp37KMLwFNjf2sqwJ56hprg8VxK6ZY2OfJ7e2mUi7l8KR1wjOw//QGvSCkdp/5i24nilWxIIYA3RNlJAdzfK+p58boluk6Ehlkt8+BdwLMUY9R2C7xSGZ5qpgtgx9jfmgjwxmzMb4nnK3yfh2ilLJy7C/C3mSe0sq/To5zMn6mbJsCifCAVwNIom+PB3R5YV//OdqZ4K/mQbMg4hoxXxXYlgO/mjbQVt1XeKN4IfNyyu8fzaxI2dT4T7m9Wi4SUShMz9HVAlJsT4nJd4YqVo2RTAE+3m/5h4OvAj4FLgMv9krVdX5zVAC7VEg7sqtUuXrOEPTKtVEOOg1arKB/RQwV+E9qdHOVKAPvpPvXfHodCGNXfQTLYM1k9i/fJbAHOAF7dNWxhE2Ef4BTgbOfA9TxPUrhE4ZPYRjgzdWF+b74/reJa5QZjTSntYPm9wj08wcd1bf2/3k2savpk3lf2d0hK6R5xTDlebfM2e/q43v/zFdppzPUDF4SBTBRXvFwAfMC2y93jGHI0Ewt9/FGrbJSNqN4wtFNhbKcJUKGXlPdhZMPKVDk3nhC+xyWxrxy/3D/EtjmexPuEds8bsTvMAJzpNpeH42f4eG3b7YoqlvIx5QD3jNEPmULAQq3QNrUOsH1ZV2R7r3LR5wzgCsfhdqoNxshbk/cd2twMPCDKRqrtNLS9xlv8btrGYptISunZob1CTVs4JNSKdojYnwBOjbJtKICctdXk60RlxwE/C8dP8fHaDtEV73S3y++pQvHUIHutzDKbdtvJ2ZECA0+pVugZ7PGMxNvxpd4u9DLVocIs2p60vOpfBXaXpJQ+Yk/3sjgzItrKU0oH5luPQzgzzkHGdrXBFwAeGxvlWPk/nVLaXzM3thcFBbwK+FE41nhf0ZayJ1kEuDEeqwAOU/txlAb4hNs0KeBl+fFx0Lae35fvTR73r4PcSb7Wi+X4+Vkr06IdoJ7jd8yuEQec5TFuOm7RqGYMsDnwHH8XMmTDVAAXedk+pqnwVfZEvEYJ260j0XYEvBu4b94+KmAO8HnNZK3GUvaS/eztb2AuyHaL54Wvu62jAepnaUHmhpTSxqoaB7bxanJFkFmmDJb/tqnMjYICDlZmr+TKeO2goo8g846qr5TSE7Xyh/PfzJ+T+9Oqlstopxo4fXqu9hueZjty/9h+5IqhlSy2mS2eLfJ43zabOkMZ/7HPJmz81jziJvxS96jaNikgcEL9Kispba9VCtG7QTz3gtiHAI4syL41yETb7k35+YqogBpHft7puqhgB+Uyek/5ecvUVjBNyHD+C/l5LVqONJTtcM+sRoBfabCVvMMuKtdSNkTLqpyKvfQCPasWABuklG5Tv1Id2wj7Ad+L12yi6wqYAzzZq29jyqmi8hRLCqgccuy7wjM92qwDoz0GxRUhiO1zgO8H+Z9WcTgXGEQn5rjYhxilgM5gxTBMLVidUrpfjA/LkczOK1pwU35+yMYbRUcbUJ9aKkygsIHCLdoaGnH67rfAV/wF3M5tnq9DBiOzF1qtY9uueCZupXgicH7sW+hlS1bhkHBc9l7rg7Wi5G1Oda619oLiKhMBXhfktUqt53NzqoCWW5bLOKg/eJcKgucnquc3FuosDmQauNz+U85GDMW6tFLFNjmODW4S2+WMU7SgrEfJDHCoZZdwTBNq/dhHjuyj0Ga5+sqP+fggPtaEHLIgf71y7Dq3mhRwi1zGHOhzf8oPRuerM4XBdsLLs2aEjHmFOlpXxgp5df6u+F7VGGRgR7mctjBAhao9lBvtWsgqm7JwnYVa7QrHh15Ojk2VXP5kK0ztmXToZ3GQlwc+CIKXFLApFVd4p7NSQOEfHMjlVJyydzj211js0JnCMjuEYlHARx160ZYqw1IlT4NqGAUYbRsqYq+ouCLtyhJcEvuqcIXM0XbTW200PYQ47ogzIVfr4WvmxvMRb8nxOvICdywc1ySrecsV9ixr2Rt59D53UTjeaEuKQkhjRt7x0VpMsCn4PUkFlEcc5BSSiw7MsbFdZ5yGasReYmsqpgnbXnJMtOLV7KRxAF4e+45YAQcv0JUib29M/6y8b62W+TUUe1TGY9f8eIXTjxvkfdibPKcgOyjtaqgwPzrvowJ4TxRUCKw672tFL/iL9V5WMkkFFG0RBZsoxcnZCW2FhbzgDFpeVT0hWb+gBQ4WH+wYoWI9ir0poKzVT6vjQD5iz/nMeI02XCa0eewrYgXUtyR5W6XIlC9VSui5zrceHrcVy65QPw6eFtHHWu5LsS3dfy1AbRm9/EFhhuN4Q6aJwhWq5bPtqx3g7IKMVt2a7Vm6nuxAefC+v0MtFyf7qipg2zNZHuXHRg5C7DjHdpsKS1XYOBIr7Vl+WVsXrqfawK6lWOfG9iWsgK1beRvVqhXDMM6efC0/1oaCs/m4/MNMYwM8I+/HfR0f5XKkyJabqALKwYvmREXp/Y7NKCdgAiiUc3gVUvA1ZdNcFwUjpRfRhLMKNTuqC/qFr6qPggIqM7OxgvL58RIyNeojWokrZjrhsM/A04w45thYUKDQl+ViJmRZ6GeoBqBNAUWpbK+UHZk18UOWaWDXXbE4PQCV9zfmQoVn8lh1hg5yHxkrfkvYfqvlmAsKeKPDVZowp+XnKuylL8r7iTj0M/QBUI7NhaEC0hwnAeIKN0B2r2Vqzl9VDVNhpzE6Tq12tlKqubzbtIaVxsI/xVEqApg40YtqQjZSHOc4yB61jbXYNXjKnZ5oO7D4RVxBAWVHblSdt417mG0v5a5lVxZt3hLOAatwQ8F9jUff22h32DLKNmHnTgqtiaYc+qI8TeZSKOWsq79aRbnbbx9kNsxlIlHpbW+PVR8wkhjdXp0omxDHNxeUFFBpqSg3n9D3Mvkz8XM5IsqtMjY2i6mqucSFpOvG8c0FvQIOozK8/JnYgZmx5yeKP68cmZudFv5RpE4l7tPAxRX5eGSnzlsFbPjM88QoN1FkM6yOHyhyNe3COJ65JKaZPK4ZG3C+AXy28DweGOUmjr8NHTukMVuc7tsmjmOukcer3ynM/lQzOVOSNt9wDWf+PIrO21RwuGToo/VJ46B1qxfWM49xPf+sf16jCf8W4Ey+s6enETsnJ8QUzmzwDxmpGKC1xq+nZwgrogKg54/KZOQ4xaSUnAKn5W8EenrGwb+SJa9RWQFVPOvDbSmZfiFhhX5KwmVR+67O0ErPmsX/AEIpKV04Jr6SAAAAAElFTkSuQmCC" alt="Spotify" style="height:21px;width:auto;" />
+        </div>
+        <p>Crafted by <a href="https://leonen.co" target="_blank" rel="noopener" style="color:var(--spotify-green);font-weight:600;">Niks Ļeoņenko</a>. Spotify is a trademark of Spotify AB. Greenroom is an independent companion app.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+    <img id="lightboxImg" src="" alt="Screenshot preview" />
+  </div>
+
+  <script>
+    // Gallery Filters & Lightbox
+    document.querySelectorAll('.filter-btn').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const f = btn.dataset.filter;
+      document.querySelectorAll('.shot-card').forEach(card => {
+        card.style.display = (f === 'all' || card.dataset.cat === f) ? 'block' : 'none';
+      });
+    }));
+    document.querySelectorAll('.shot-card img').forEach(img => {
+      img.addEventListener('error', () => {
+        img.style.display = 'none';
+      });
+      img.addEventListener('click', () => {
+        if (img.style.display === 'none') return;
+        document.getElementById('lightboxImg').src = img.src;
+        document.getElementById('lightbox').classList.add('open');
+      });
+    });
+
+    // Privacy Code Inspector
+    const privacySnippets = {
+      pkce: {
+        title: 'SpotifyAuthService.cs - OAuth 2.0 PKCE',
+        code: `var verifier = GenerateCodeVerifier();
+var challenge = GenerateCodeChallenge(verifier); // SHA-256 Base64Url
+var state = Guid.NewGuid().ToString("N");
+
+var authUrl = "https://accounts.spotify.com/authorize?" +
+              $"client_id={Uri.EscapeDataString(clientId)}" +
+              "&response_type=code" +
+              $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}" +
+              "&code_challenge_method=S256" +
+              $"&code_challenge={Uri.EscapeDataString(challenge)}" +
+              $"&state={Uri.EscapeDataString(state)}" +
+              $"&scope={Uri.EscapeDataString(Scopes)}";
+
+// Token exchange: POST https://accounts.spotify.com/api/token`
+      },
+      storage: {
+        title: 'Local-Only Storage & Disconnect Wipe',
+        code: `// Stored locally inside %LocalAppData%\\Greenroom\\
+// - spotify.json       (OAuth access/refresh tokens)
+// - widget_config.json (AccentColor, ArtStyle, layout)
+// - app_state.json     (last preview tab)
+
+// Clicking "Disconnect" runs EraseAllLocalAppData():
+foreach (var file in Directory.GetFiles(dataFolder, "*", SearchOption.AllDirectories))
+    File.Delete(file);
+
+// Uninstalling the MSIX app causes Windows to delete the entire
+// package-isolated LocalCache folder automatically.`
+      },
+      api: {
+        title: 'Direct Spotify Web API Requests',
+        code: `// Every call goes directly to Spotify over HTTPS:
+Authorization: Bearer <access_token>
+
+GET  https://api.spotify.com/v1/me
+GET  https://api.spotify.com/v1/me/player?additional_types=track,episode
+GET  https://api.spotify.com/v1/me/player/queue
+GET  https://api.spotify.com/v1/me/player/recently-played?limit=1
+PUT  https://api.spotify.com/v1/me/player/play | pause
+POST https://api.spotify.com/v1/me/player/next | previous
+PUT  https://api.spotify.com/v1/me/player/shuffle | repeat
+PUT  https://api.spotify.com/v1/me/library?uris={uri}`
+      },
+      scopes: {
+        title: 'SpotifyAuthService.cs - Minimal Scopes',
+        code: `private const string Scopes =
+    "user-read-currently-playing " +
+    "user-read-playback-state " +
+    "user-modify-playback-state " +
+    "user-library-read " +
+    "user-library-modify " +
+    "user-read-recently-played";
+
+// No email, playlist-modify, or unrelated account scopes requested.`
+      }
+    };
+
+    const codeTitle = document.getElementById('codeTitle');
+    const codeBody = document.getElementById('codeBody');
+    function showPrivacy(key) {
+      codeTitle.textContent = privacySnippets[key].title;
+      codeBody.textContent = privacySnippets[key].code;
+    }
+    document.querySelectorAll('.priv-item').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.priv-item').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      showPrivacy(btn.dataset.key);
+    }));
+    showPrivacy('pkce');
+  </script>
+</body>
+</html>
