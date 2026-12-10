@@ -20,15 +20,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet" />
   <style>
+    @property --btn-bg { syntax: "<color>"; inherits: true; initial-value: rgba(255, 255, 255, 0.85); }
+    @property --btn-border { syntax: "<color>"; inherits: true; initial-value: rgba(0, 0, 0, 0.22); }
+    @property --btn-text { syntax: "<color>"; inherits: true; initial-value: rgba(0, 0, 0, 0.78); }
+
     :root,
     :root[data-theme="light"] {
-      /* Light mode (default): white wall with crisp architectural grid lines */
       --bg: #ffffff;
-      --grid-line: rgba(0, 0, 0, 0.16);
-      --vignette: rgba(215, 218, 226, 0.55);
-      --text-glass: rgba(255, 255, 255, 0.42);
-      --text-stroke: rgba(0, 0, 0, 0.58);
-      --text-shadow: rgba(0, 0, 0, 0.1);
       --btn-bg: rgba(255, 255, 255, 0.85);
       --btn-border: rgba(0, 0, 0, 0.22);
       --btn-text: rgba(0, 0, 0, 0.78);
@@ -36,13 +34,7 @@
 
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        /* Dark mode: black wall with subtle gray lines */
         --bg: #070709;
-        --grid-line: rgba(255, 255, 255, 0.12);
-        --vignette: rgba(0, 0, 0, 0.72);
-        --text-glass: rgba(12, 12, 16, 0.42);
-        --text-stroke: rgba(255, 255, 255, 0.85);
-        --text-shadow: rgba(0, 0, 0, 0.85);
         --btn-bg: rgba(7, 7, 9, 0.85);
         --btn-border: rgba(255, 255, 255, 0.25);
         --btn-text: rgba(255, 255, 255, 0.82);
@@ -51,14 +43,22 @@
 
     :root[data-theme="dark"] {
       --bg: #070709;
-      --grid-line: rgba(255, 255, 255, 0.12);
-      --vignette: rgba(0, 0, 0, 0.72);
-      --text-glass: rgba(12, 12, 16, 0.42);
-      --text-stroke: rgba(255, 255, 255, 0.85);
-      --text-shadow: rgba(0, 0, 0, 0.85);
       --btn-bg: rgba(7, 7, 9, 0.85);
       --btn-border: rgba(255, 255, 255, 0.25);
       --btn-text: rgba(255, 255, 255, 0.82);
+    }
+
+    :root.theme-ready {
+      transition:
+        --btn-bg 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+        --btn-border 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+        --btn-text 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :root.theme-ready {
+        transition: none;
+      }
     }
 
     *, *::before, *::after {
@@ -79,8 +79,8 @@
       user-select: none;
     }
 
-    /* Full-viewport 3D perspective wireframe canvas */
-    .grid-canvas {
+    /* Full-viewport unified 3D wireframe + frosted typography canvas */
+    .scene-canvas {
       position: fixed;
       inset: 0;
       width: 100%;
@@ -89,84 +89,20 @@
       pointer-events: none;
     }
 
-    .grid-canvas--blur {
-      filter: blur(11px);
-      transform: scale(1.05);
+    /* Accessible hidden heading for screen readers / SEO */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
-    /* Subtle depth vignette */
-    .vignette {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background: radial-gradient(ellipse at 50% 50%, transparent 38%, var(--vignette) 100%);
-    }
-
-    /* Frosted Gaussian-blur layer clipped strictly to the text glyphs via SVG mask */
-    .frosted-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 10;
-      mask: url(#textMask);
-      -webkit-mask: url(#textMask);
-    }
-
-    .frosted-tint {
-      position: fixed;
-      inset: 0;
-      background: var(--text-glass);
-    }
-
-    /* SVG layers for mask definition and crisp wireframe border */
-    .svg-defs {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: -1;
-    }
-
-    .stroke-layer {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 12;
-      overflow: visible;
-    }
-
-    .svg-title {
-      font-family: "Space Grotesk", sans-serif;
-      font-weight: 600;
-      font-size: clamp(3.25rem, 14vw, 12.5rem);
-      letter-spacing: -0.035em;
-      text-anchor: middle;
-      dominant-baseline: central;
-    }
-
-    .svg-title--stroke {
-      fill: none;
-      stroke: var(--text-stroke);
-      stroke-width: clamp(1.85px, 0.22vw, 3.2px);
-      filter: drop-shadow(0 8px 24px var(--text-shadow));
-    }
-
-    .svg-subtitle {
-      font-family: "Space Grotesk", sans-serif;
-      font-weight: 500;
-      font-size: clamp(0.95rem, 2vw, 1.65rem);
-      letter-spacing: 0.28em;
-      text-anchor: middle;
-      dominant-baseline: central;
-      fill: var(--text-stroke);
-      opacity: 0.75;
-      transform: translateY(clamp(2.4rem, 9.2vw, 8rem));
-    }
-
-    /* Circular adaptive theme icon button with 3D disc-tilt hover parallax */
+    /* Circular adaptive theme icon button with 3D disc-tilt + scale hover parallax */
     .theme-toggle {
       position: fixed;
       top: 18px;
@@ -190,6 +126,7 @@
     }
 
     .theme-toggle svg {
+      position: absolute;
       width: 18px;
       height: 18px;
       stroke: currentColor;
@@ -197,66 +134,100 @@
       stroke-width: 1.8;
       stroke-linecap: round;
       stroke-linejoin: round;
-      transform: translateZ(6px);
       pointer-events: none;
+      transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .theme-toggle .icon-sun {
+      opacity: 1;
+      transform: translateZ(6px) rotate(0deg) scale(1);
+    }
+
+    .theme-toggle .icon-moon {
+      opacity: 0;
+      transform: translateZ(6px) rotate(-65deg) scale(0.6);
+    }
+
+    .theme-toggle[data-active-theme="dark"] .icon-sun {
+      opacity: 0;
+      transform: translateZ(6px) rotate(65deg) scale(0.6);
+    }
+
+    .theme-toggle[data-active-theme="dark"] .icon-moon {
+      opacity: 1;
+      transform: translateZ(6px) rotate(0deg) scale(1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .theme-toggle svg {
+        transition: none;
+      }
     }
   </style>
 </head>
 <body>
-  <!-- Sharp background 3D wireframe canvas -->
-  <canvas class="grid-canvas" id="gridCanvas" aria-hidden="true"></canvas>
-  <div class="vignette" aria-hidden="true"></div>
+  <main class="sr-only">
+    <h1>leonen.co</h1>
+    <p>coming soon...</p>
+  </main>
 
-  <!-- SVG mask defining the exact frosted text glyph shapes -->
-  <svg class="svg-defs" aria-hidden="true">
-    <defs>
-      <mask id="textMask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
-        <g id="maskGroup">
-          <text class="svg-title" x="50%" y="50%" fill="#ffffff">leonen.co</text>
-        </g>
-      </mask>
-    </defs>
-  </svg>
+  <canvas class="scene-canvas" id="sceneCanvas" aria-hidden="true"></canvas>
 
-  <!-- Frosted Gaussian-blur interior of the letters -->
-  <div class="frosted-layer" aria-hidden="true">
-    <canvas class="grid-canvas grid-canvas--blur" id="gridBlurCanvas"></canvas>
-    <div class="vignette"></div>
-    <div class="frosted-tint"></div>
-  </div>
-
-  <!-- Crisp wireframe outline + subtitle -->
-  <svg class="stroke-layer" role="img" aria-label="leonen.co — coming soon">
-    <g id="strokeGroup">
-      <text class="svg-title svg-title--stroke" x="50%" y="50%">leonen.co</text>
-      <text class="svg-subtitle" x="50%" y="50%">coming soon...</text>
-    </g>
-  </svg>
-
-  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color scheme"></button>
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color scheme">
+    <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"></circle>
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+    </svg>
+    <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+    </svg>
+  </button>
 
   <script>
     (() => {
       const STORAGE_KEY = "leonen-theme";
-      const gridCanvas = document.getElementById("gridCanvas");
-      const gridBlurCanvas = document.getElementById("gridBlurCanvas");
-      const ctx = gridCanvas.getContext("2d");
-      const blurCtx = gridBlurCanvas.getContext("2d");
-      const maskGroup = document.getElementById("maskGroup");
-      const strokeGroup = document.getElementById("strokeGroup");
+      const mainCanvas = document.getElementById("sceneCanvas");
+      const mainCtx = mainCanvas.getContext("2d");
       const themeToggle = document.getElementById("themeToggle");
       const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
       const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-      // Theme state + canvas color cache
-      let bgColor = "#ffffff";
-      let gridLineColor = "rgba(0, 0, 0, 0.16)";
-
-      function refreshThemeColors() {
-        const styles = getComputedStyle(document.documentElement);
-        bgColor = styles.getPropertyValue("--bg").trim() || "#ffffff";
-        gridLineColor = styles.getPropertyValue("--grid-line").trim() || "rgba(0, 0, 0, 0.16)";
+      // Offscreen canvases: background-only per-theme worlds + blur/glass helpers + wave mask buffer
+      function createBuffer() {
+        const c = document.createElement("canvas");
+        return { canvas: c, ctx: c.getContext("2d") };
       }
+
+      const lightBgBuf = createBuffer();
+      const darkBgBuf = createBuffer();
+      const blurBuf = createBuffer();
+      const glassBuf = createBuffer();
+      const waveBuf = createBuffer();
+
+      const THEMES = {
+        light: {
+          bg: "#ffffff",
+          grid: "rgba(0, 0, 0, 0.16)",
+          vignette: "rgba(215, 218, 226, 0.55)",
+          glass: [255, 255, 255, 0.42],
+          stroke: [0, 0, 0, 0.58],
+          subtitle: [0, 0, 0, 0.44],
+          shadow: [0, 0, 0, 0.12]
+        },
+        dark: {
+          bg: "#070709",
+          grid: "rgba(255, 255, 255, 0.12)",
+          vignette: "rgba(0, 0, 0, 0.72)",
+          glass: [12, 12, 16, 0.42],
+          stroke: [255, 255, 255, 0.85],
+          subtitle: [255, 255, 255, 0.64],
+          shadow: [0, 0, 0, 0.85]
+        }
+      };
+
+      const WAVE_DURATION_MS = 1150;
+      const FOREGROUND_FADE_MS = 1050;
+      const MAX_WAVES = 12;
 
       function getEffectiveTheme() {
         const attr = document.documentElement.getAttribute("data-theme");
@@ -264,26 +235,68 @@
         return prefersDark.matches ? "dark" : "light";
       }
 
-      const SUN_ICON =
-        '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-        '<circle cx="12" cy="12" r="4"></circle>' +
-        '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>' +
-        '</svg>';
-      const MOON_ICON =
-        '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-        '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>' +
-        '</svg>';
+      let baseTheme = getEffectiveTheme();
+      const activeWaves = [];
+
+      // Smooth simultaneous foreground fade (0 = light, 1 = dark)
+      const initialVal = baseTheme === "dark" ? 1 : 0;
+      let fgTarget = initialVal;
+      let fgCurrent = initialVal;
+      let fgStartVal = initialVal;
+      let fgChangeTime = 0;
+
+      function lerpRGBA(lightArr, darkArr, t) {
+        const r = Math.round(lightArr[0] + (darkArr[0] - lightArr[0]) * t);
+        const g = Math.round(lightArr[1] + (darkArr[1] - lightArr[1]) * t);
+        const b = Math.round(lightArr[2] + (darkArr[2] - lightArr[2]) * t);
+        const a = (lightArr[3] + (darkArr[3] - lightArr[3]) * t).toFixed(4);
+        return `rgba(${r}, ${g}, ${b}, ${a})`;
+      }
 
       function syncThemeButton() {
         const isDark = getEffectiveTheme() === "dark";
-        themeToggle.innerHTML = isDark ? MOON_ICON : SUN_ICON;
+        themeToggle.setAttribute("data-active-theme", isDark ? "dark" : "light");
         themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
         themeToggle.title = isDark ? "Dark mode (click for light)" : "Light mode (click for dark)";
-        refreshThemeColors();
       }
 
       syncThemeButton();
-      prefersDark.addEventListener("change", syncThemeButton);
+      requestAnimationFrame(() => {
+        document.documentElement.classList.add("theme-ready");
+      });
+
+      function spawnThemeWave(nextTheme) {
+        const now = performance.now();
+        fgTarget = nextTheme === "dark" ? 1 : 0;
+
+        if (prefersReducedMotion.matches) {
+          activeWaves.length = 0;
+          baseTheme = nextTheme;
+          fgCurrent = fgTarget;
+          return;
+        }
+
+        fgStartVal = fgCurrent;
+        fgChangeTime = now;
+
+        activeWaves.push({
+          theme: nextTheme,
+          startTime: now,
+          duration: WAVE_DURATION_MS
+        });
+        while (activeWaves.length > MAX_WAVES) {
+          const oldest = activeWaves.shift();
+          baseTheme = oldest.theme;
+        }
+      }
+
+      prefersDark.addEventListener("change", () => {
+        if (!document.documentElement.getAttribute("data-theme")) {
+          const next = getEffectiveTheme();
+          syncThemeButton();
+          spawnThemeWave(next);
+        }
+      });
 
       themeToggle.addEventListener("click", () => {
         const next = getEffectiveTheme() === "dark" ? "light" : "dark";
@@ -292,6 +305,7 @@
           localStorage.setItem(STORAGE_KEY, next);
         } catch (_) {}
         syncThemeButton();
+        spawnThemeWave(next);
       });
 
       // Responsive HiDPI canvas sizing
@@ -304,19 +318,117 @@
         vh = window.innerHeight;
         dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-        for (const c of [gridCanvas, gridBlurCanvas]) {
+        const all = [mainCanvas, lightBgBuf.canvas, darkBgBuf.canvas, blurBuf.canvas, glassBuf.canvas, waveBuf.canvas];
+        for (const c of all) {
           c.width = Math.round(vw * dpr);
           c.height = Math.round(vh * dpr);
         }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        blurCtx.setTransform(1, 0, 0, 1, 0, 0);
+        mainCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        lightBgBuf.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        darkBgBuf.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        blurBuf.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        glassBuf.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        waveBuf.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
       resizeCanvases();
       window.addEventListener("resize", resizeCanvases);
 
-      // True 3D perspective projection of an overflowing grid plane onto 2D canvas
-      function drawGrid(nx, ny) {
+      // Render background wall (3D grid + vignette) for a single theme
+      function renderBackgroundWall(targetBuf, themeKey, segments) {
+        const tCtx = targetBuf.ctx;
+        const palette = THEMES[themeKey] || THEMES.light;
+        const halfW = vw * 0.5;
+        const halfH = vh * 0.5;
+
+        tCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        tCtx.fillStyle = palette.bg;
+        tCtx.fillRect(0, 0, vw, vh);
+
+        tCtx.beginPath();
+        tCtx.strokeStyle = palette.grid;
+        tCtx.lineWidth = 1;
+        for (let i = 0; i < segments.length; i += 4) {
+          tCtx.moveTo(segments[i], segments[i + 1]);
+          tCtx.lineTo(segments[i + 2], segments[i + 3]);
+        }
+        tCtx.stroke();
+
+        const vigR = Math.hypot(halfW, halfH);
+        const vig = tCtx.createRadialGradient(halfW, halfH, vigR * 0.32, halfW, halfH, vigR);
+        vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+        vig.addColorStop(1, palette.vignette);
+        tCtx.fillStyle = vig;
+        tCtx.fillRect(0, 0, vw, vh);
+      }
+
+      // Draw full-size centered frosted glass + wireframe outline + subtitle floating in front of the wave
+      function drawForeground(cx, cy, t) {
+        const titleSize = Math.max(52, Math.min(vw * 0.14, 200));
+        const strokeWidth = Math.max(1.85, Math.min(vw * 0.0022, 3.2));
+        const subSize = Math.max(15.2, Math.min(vw * 0.02, 26.4));
+        const subOffsetY = Math.max(38.4, Math.min(vw * 0.092, 128));
+
+        const glassColor = lerpRGBA(THEMES.light.glass, THEMES.dark.glass, t);
+        const strokeColor = lerpRGBA(THEMES.light.stroke, THEMES.dark.stroke, t);
+        const subColor = lerpRGBA(THEMES.light.subtitle, THEMES.dark.subtitle, t);
+        const shadowColor = lerpRGBA(THEMES.light.shadow, THEMES.dark.shadow, t);
+
+        // Mask the live blurred multi-wave background + frosted tint strictly inside "leonen.co"
+        const gCtx = glassBuf.ctx;
+        gCtx.save();
+        gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        gCtx.clearRect(0, 0, vw, vh);
+        gCtx.globalCompositeOperation = "source-over";
+        gCtx.font = `600 ${titleSize}px "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        gCtx.textAlign = "center";
+        gCtx.textBaseline = "middle";
+        if ("letterSpacing" in gCtx) gCtx.letterSpacing = `${(-titleSize * 0.035).toFixed(2)}px`;
+        gCtx.fillStyle = "#ffffff";
+        gCtx.fillText("leonen.co", cx, cy);
+
+        gCtx.globalCompositeOperation = "source-in";
+        gCtx.setTransform(1, 0, 0, 1, 0, 0);
+        gCtx.drawImage(blurBuf.canvas, 0, 0);
+
+        gCtx.globalCompositeOperation = "source-atop";
+        gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        gCtx.fillStyle = glassColor;
+        gCtx.fillRect(0, 0, vw, vh);
+        gCtx.restore();
+
+        mainCtx.save();
+        mainCtx.setTransform(1, 0, 0, 1, 0, 0);
+        mainCtx.drawImage(glassBuf.canvas, 0, 0);
+        mainCtx.restore();
+
+        // Crisp foreground outline + subtitle floating in front of the background wave
+        mainCtx.save();
+        mainCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        mainCtx.font = `600 ${titleSize}px "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        mainCtx.textAlign = "center";
+        mainCtx.textBaseline = "middle";
+        if ("letterSpacing" in mainCtx) mainCtx.letterSpacing = `${(-titleSize * 0.035).toFixed(2)}px`;
+        mainCtx.strokeStyle = strokeColor;
+        mainCtx.lineWidth = strokeWidth;
+        mainCtx.lineJoin = "round";
+        mainCtx.shadowColor = shadowColor;
+        mainCtx.shadowBlur = 24;
+        mainCtx.shadowOffsetY = 8;
+        mainCtx.strokeText("leonen.co", cx, cy);
+
+        mainCtx.shadowColor = "transparent";
+        mainCtx.shadowBlur = 0;
+        mainCtx.shadowOffsetY = 0;
+        mainCtx.font = `500 ${subSize}px "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        if ("letterSpacing" in mainCtx) mainCtx.letterSpacing = `${(subSize * 0.28).toFixed(2)}px`;
+        mainCtx.fillStyle = subColor;
+        mainCtx.fillText("coming soon...", cx, cy + subOffsetY);
+        mainCtx.restore();
+      }
+
+      // Compute 3D projected grid + enveloping waves BEHIND the foreground letters
+      function drawFrame(nx, ny, textX, textY, now) {
         const cell = 46;
         const vmax = Math.max(vw, vh);
         const f = vmax * 1.1;
@@ -355,33 +467,101 @@
           return [halfW + px * s, halfH + py * s];
         }
 
-        ctx.fillStyle = bgColor;
-        ctx.fillRect(0, 0, vw, vh);
-
-        ctx.beginPath();
-        ctx.strokeStyle = gridLineColor;
-        ctx.lineWidth = 1;
-
+        const segments = [];
         for (let i = -countX; i <= countX; i++) {
           const x = i * cell;
           const [xA, yA] = project(x, -maxY);
           const [xB, yB] = project(x, maxY);
-          ctx.moveTo(xA, yA);
-          ctx.lineTo(xB, yB);
+          segments.push(xA, yA, xB, yB);
         }
-
         for (let j = -countY; j <= countY; j++) {
           const y = j * cell;
           const [xA, yA] = project(-maxX, y);
           const [xB, yB] = project(maxX, y);
-          ctx.moveTo(xA, yA);
-          ctx.lineTo(xB, yB);
+          segments.push(xA, yA, xB, yB);
         }
 
-        ctx.stroke();
+        // Smooth simultaneous foreground fade
+        if (!prefersReducedMotion.matches) {
+          const elapsed = now - fgChangeTime;
+          const pFg = Math.min(1, elapsed / FOREGROUND_FADE_MS);
+          const easedFg = 1 - Math.pow(1 - pFg, 3);
+          fgCurrent = fgStartVal + (fgTarget - fgStartVal) * easedFg;
+        }
 
-        // Blit to frosted interior canvas
-        blurCtx.drawImage(gridCanvas, 0, 0);
+        // Retire completed background waves
+        while (activeWaves.length > 0 && (now - activeWaves[0].startTime) >= activeWaves[0].duration) {
+          const finished = activeWaves.shift();
+          baseTheme = finished.theme;
+        }
+
+        // 1. Render background wall + enveloping waves onto mainCanvas
+        if (activeWaves.length === 0) {
+          const activeBg = baseTheme === "dark" ? darkBgBuf : lightBgBuf;
+          renderBackgroundWall(activeBg, baseTheme, segments);
+          mainCtx.save();
+          mainCtx.setTransform(1, 0, 0, 1, 0, 0);
+          mainCtx.drawImage(activeBg.canvas, 0, 0);
+          mainCtx.restore();
+        } else {
+          renderBackgroundWall(lightBgBuf, "light", segments);
+          renderBackgroundWall(darkBgBuf, "dark", segments);
+
+          const baseBg = baseTheme === "dark" ? darkBgBuf : lightBgBuf;
+          mainCtx.save();
+          mainCtx.setTransform(1, 0, 0, 1, 0, 0);
+          mainCtx.drawImage(baseBg.canvas, 0, 0);
+          mainCtx.restore();
+
+          const maxR = Math.hypot(halfW, halfH);
+          const feather = maxR * 0.44;
+          const wCtx = waveBuf.ctx;
+
+          for (const wave of activeWaves) {
+            const p = Math.max(0, Math.min(1, (now - wave.startTime) / wave.duration));
+            const eased = 1 - Math.pow(1 - p, 4.2);
+            const outerEdge = (maxR + feather) * (1 - eased);
+            const innerEdge = Math.max(0, outerEdge - feather);
+            const endFade = p <= 0.4 ? 0 : Math.pow((p - 0.4) / 0.6, 1.7);
+
+            const srcCanvas = wave.theme === "dark" ? darkBgBuf.canvas : lightBgBuf.canvas;
+            wCtx.save();
+            wCtx.setTransform(1, 0, 0, 1, 0, 0);
+            wCtx.globalCompositeOperation = "source-over";
+            wCtx.clearRect(0, 0, waveBuf.canvas.width, waveBuf.canvas.height);
+            wCtx.drawImage(srcCanvas, 0, 0);
+
+            wCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            wCtx.globalCompositeOperation = "destination-in";
+            const gradR = Math.max(1, outerEdge);
+            const grad = wCtx.createRadialGradient(halfW, halfH, 0, halfW, halfH, gradR);
+            const innerStop = outerEdge > 0 ? Math.max(0, Math.min(1, innerEdge / outerEdge)) : 0;
+            grad.addColorStop(0, `rgba(0, 0, 0, ${endFade.toFixed(4)})`);
+            grad.addColorStop(innerStop, `rgba(0, 0, 0, ${endFade.toFixed(4)})`);
+            grad.addColorStop(1, "rgba(0, 0, 0, 1)");
+            wCtx.fillStyle = grad;
+            wCtx.fillRect(0, 0, vw, vh);
+            wCtx.restore();
+
+            mainCtx.save();
+            mainCtx.setTransform(1, 0, 0, 1, 0, 0);
+            mainCtx.drawImage(waveBuf.canvas, 0, 0);
+            mainCtx.restore();
+          }
+        }
+
+        // 2. Blur the live multi-wave background once so frosted letters refract the wave passing behind them
+        const bCtx = blurBuf.ctx;
+        bCtx.save();
+        bCtx.setTransform(1, 0, 0, 1, 0, 0);
+        bCtx.clearRect(0, 0, blurBuf.canvas.width, blurBuf.canvas.height);
+        bCtx.filter = `blur(${Math.round(11 * dpr)}px)`;
+        bCtx.drawImage(mainCanvas, 0, 0);
+        bCtx.filter = "none";
+        bCtx.restore();
+
+        // 3. Draw centered frosted-glass "leonen.co" + "coming soon..." floating in front of the wave
+        drawForeground(halfW + textX, halfH + textY, fgCurrent);
       }
 
       let targetX = 0;
@@ -542,24 +722,19 @@
         btnTargetScale = 1;
       });
 
-      function animate() {
+      function animate(now) {
         const ease = 0.08;
         currentX += (targetX - currentX) * ease;
         currentY += (targetY - currentY) * ease;
 
         const nx = prefersReducedMotion.matches ? 0 : currentX;
         const ny = prefersReducedMotion.matches ? 0 : currentY;
+        const textX = nx * 6;
+        const textY = ny * 4;
 
-        drawGrid(nx, ny);
+        drawFrame(nx, ny, textX, textY, now);
 
         if (!prefersReducedMotion.matches) {
-          // Subtle 2D counter-parallax synced across mask + stroke
-          const textX = currentX * 6;
-          const textY = currentY * 4;
-          const textTransform = `translate(${textX.toFixed(2)}px, ${textY.toFixed(2)}px)`;
-          maskGroup.style.transform = textTransform;
-          strokeGroup.style.transform = textTransform;
-
           // Smooth 3D disc-tilt + scale on the circular theme button
           const btnEase = 0.16;
           btnCurrentX += (btnTargetX - btnCurrentX) * btnEase;
