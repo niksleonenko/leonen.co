@@ -1,0 +1,148 @@
+#!/bin/zsh
+set -u
+zmodload zsh/parameter
+
+DOWNLOAD_DIR="$HOME/Downloads"
+MAX_JOBS=8
+ARCH="$(uname -m)"
+mkdir -p "$DOWNLOAD_DIR"
+
+wait_for_slot() {
+  while (( $#jobstates >= MAX_JOBS )); do
+    sleep 0.2
+  done
+}
+
+resolve_cask_url() {
+  local token="$1"
+  curl -fsSL "https://formulae.brew.sh/api/cask/${token}.json" 2>/dev/null | \
+    /usr/bin/osascript -l JavaScript -e '
+      ObjC.import("Foundation");
+      function run(argv) {
+        var arch = argv[0];
+        var input = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+        var str = $.NSString.alloc.initWithDataEncoding(input, $.NSUTF8StringEncoding).js;
+        if (!str) return "";
+        var data = JSON.parse(str);
+        if (arch === "arm64" && data.variations) {
+          var keys = Object.keys(data.variations);
+          for (var i = 0; i < keys.length; i++) {
+            if (keys[i].indexOf("arm64_") === 0 && data.variations[keys[i]].url) {
+              return data.variations[keys[i]].url;
+            }
+          }
+        }
+        return data.url || "";
+      }
+    ' "$ARCH" 2>/dev/null
+}
+
+download_file() {
+  local label="$1"
+  local url="$2"
+  local filename="$3"
+
+  echo "[START] $label -> $filename"
+  if curl -fSL --retry 2 --connect-timeout 15 "$url" -o "$DOWNLOAD_DIR/$filename"; then
+    echo "[OK]    $label ($filename)"
+  else
+    echo "[FAIL]  $label ($url)"
+    return 1
+  fi
+}
+
+download_cask() {
+  local label="$1"
+  local token="$2"
+  local fallback_page="$3"
+  local url filename
+
+  url="$(resolve_cask_url "$token")"
+  if [[ -z "$url" ]]; then
+    echo "[FAIL]  $label: could not resolve URL (open manually: $fallback_page)"
+    return 1
+  fi
+
+  filename="${${url%%\?*}##*/}"
+  [[ -z "$filename" || "$filename" != *.* ]] && filename="${token}.dmg"
+  download_file "$label" "$url" "$filename"
+}
+
+download_geekbench() {
+  local ver="$1"
+  local url
+
+  url="$(curl -fsSL "https://www.primatelabs.com/appcast/geekbench${ver}.xml" 2>/dev/null \
+    | grep -oE 'https://cdn\.geekbench\.com/Geekbench-[0-9.]+-Mac\.zip' \
+    | head -n 1)"
+
+  if [[ -n "$url" ]]; then
+    download_file "Geekbench $ver" "$url" "Geekbench-${ver}-Mac.zip"
+  elif [[ "$ver" == "7" ]]; then
+    download_cask "Geekbench 7" "geekbench" "https://www.geekbench.com/download/mac/"
+  else
+    echo "[FAIL]  Geekbench $ver: could not resolve appcast URL"
+  fi
+}
+
+download_airsync() {
+  local url filename
+  url="$(curl -fsSL "https://api.github.com/repos/sameerasw/airsync-mac/releases/latest" 2>/dev/null | \
+    /usr/bin/osascript -l JavaScript -e '
+      ObjC.import("Foundation");
+      function run() {
+        var input = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+        var str = $.NSString.alloc.initWithDataEncoding(input, $.NSUTF8StringEncoding).js;
+        if (!str) return "";
+        var data = JSON.parse(str);
+        var assets = data.assets || [];
+        for (var i = 0; i < assets.length; i++) {
+          if (assets[i].browser_download_url && assets[i].browser_download_url.endsWith(".dmg")) {
+            return assets[i].browser_download_url;
+          }
+        }
+        return "";
+      }
+    ' 2>/dev/null)"
+
+  if [[ -n "$url" ]]; then
+    filename="${${url%%\?*}##*/}"
+    download_file "AirSync" "$url" "$filename"
+  else
+    download_cask "AirSync" "airsync" "https://github.com/sameerasw/airsync-mac/releases"
+  fi
+}
+
+echo "==> Starting parallel downloads ($MAX_JOBS threads) to $DOWNLOAD_DIR..."
+
+# Direct downloads
+wait_for_slot; download_file "Chrome Beta" "https://dl.google.com/chrome/mac/universal/beta/googlechromebeta.dmg" "GoogleChromeBeta.dmg" &
+wait_for_slot; download_file "Google Drive" "https://dl.google.com/drive-file-stream/GoogleDrive.dmg" "GoogleDrive.dmg" &
+wait_for_slot; download_file "Eloquent" "https://dl.google.com/eloquent-mac/eloquent_mac.dmg" "eloquent_mac.dmg" &
+wait_for_slot; download_file "Foresight" "https://dl.google.com/foresight-mac/foresight_mac.dmg" "foresight_mac.dmg" &
+wait_for_slot; (
+  download_file "AI Edge Gallery" "https://dl.google.com/google-ai-edge-gallery/macos/dmg/GoogleAIEdgeGallery-0.1.0.dmg" "GoogleAIEdgeGallery.dmg" \
+    || open "https://developers.google.com/edge/apps#gallery"
+) &
+
+# Dynamic latest-release downloads via API
+wait_for_slot; download_cask "Antigravity" "antigravity" "https://antigravity.google/download/" &
+wait_for_slot; download_cask "Gemini Desktop" "google-gemini" "https://gemini.google/desktop/" &
+wait_for_slot; download_cask "Spotify" "spotify" "https://www.spotify.com/us/download/mac/" &
+wait_for_slot; download_cask "Blender" "blender" "https://www.blender.org/download/" &
+wait_for_slot; download_cask "Autodesk Fusion" "autodesk-fusion" "https://www.autodesk.com/education/edu-software/fusion" &
+wait_for_slot; download_airsync &
+
+# Geekbench 4, 5, 6, 7
+for ver in 4 5 6 7; do
+  wait_for_slot
+  download_geekbench "$ver" &
+done
+
+# Wait for all parallel jobs to finish
+wait
+
+echo "==> All downloads complete in $DOWNLOAD_DIR."
+echo "==> Opening Xcode in the Mac App Store (cannot be downloaded as a raw DMG)..."
+open "https://apps.apple.com/us/app/xcode/id497799835?mt=12"
+open "$DOWNLOAD_DIR"
